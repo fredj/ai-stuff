@@ -51,6 +51,11 @@ One focused clarification round is fine; don't ask more than once.
 
 Output the title first, then the description body in Jira wiki markup.
 
+Some projects give a ticket separate text fields beside the description (an
+implementation plan, a test plan). When the ticket already exists, list them with
+`GET /rest/api/2/issue/<KEY>?expand=editmeta`, and give one block per field
+(named after the field) rather than extra sections in the description.
+
 #### Title format
 
 ```
