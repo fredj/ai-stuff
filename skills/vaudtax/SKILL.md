@@ -1,6 +1,6 @@
 ---
 name: vaudtax
-description: Working with .vaudtax files (Swiss canton Vaud tax declarations). Use when the user mentions a .vaudtax file, wants to read/summarize/convert a VD tax declaration, or inspect tax data (income, deductions, assets, attached documents).
+description: Working with .vaudtax files (Swiss canton Vaud tax declarations). Use when the user mentions a .vaudtax file, wants to read/summarize/convert a VD tax declaration, or inspect tax data (income, deductions, assets, attached documents). A tax estimate, only on request, sends the taxable amounts (no identity) to the official vd.ch calculator.
 ---
 
 # VaudTax Skill
@@ -70,6 +70,8 @@ The summary masks direct identifiers (NAVS13, IBANs, phone, e-mail) by default �
 Even for a basic summary, cross-check the attachment types below against their XML values — discrepancies are high-value findings the user needs before filing.
 
 **Only extract and read the attachment types named below.** Attached PDFs are by far the dominant token cost of a summary; the skill defines no comparison for other attachments (bank statements, insurance invoices, …), so list those from their XML metadata without reading them. Read one only when the user asks to verify it — and for long bank statements, totals are usually on the first and last pages, so read those pages before anything else.
+
+**From an attachment, report only the amounts compared.** Salary certificates and attestations also carry the AVS number, addresses and employer details: never repeat them in your output.
 
 **Read the needed attachments in parallel** (wall-clock time scales with the slowest single document, not the total count).
 
