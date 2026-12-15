@@ -54,7 +54,7 @@ reads (see "Output format" below).
 
 Some projects give a ticket separate text fields beside the description (an
 implementation plan, a test plan). When the ticket already exists, list them with
-`GET /rest/api/2/issue/<KEY>?expand=editmeta`, and give one block per field
+the Atlassian MCP's `getJiraIssue` and `includeEditableFields: true`, and give one block per field
 (named after the field) rather than extra sections in the description.
 
 #### Title format
@@ -213,13 +213,17 @@ goes:
   pasted text as Markdown. Pasted wiki markup breaks: `h2.`, `{{...}}`,
   `{quote}` and `{code}` stay literal text, `*bold*` turns italic and `# item`
   becomes a heading; only `*` lists survive. Give Markdown, as in the templates.
-- **Posted through the REST API v2** (`/rest/api/2/.../comment`, `description`):
-  the API reads wiki markup and converts it; Markdown sent there breaks the same
-  way. Convert the templates to wiki markup with the table below.
-- **REST API v3**: takes Atlassian Document Format (JSON), neither of the above.
+- **Posted through the Atlassian MCP** (`createJiraIssue`, `editJiraIssue`,
+  `addOrEditJiraIssueComment` with `contentFormat: "markdown"`): the MCP
+  converts Markdown to Jira's format. Give Markdown, as in the templates. A text
+  field that shows text as typed (no rich text) shows the converted marks
+  literally (`{{x}}`, `*`): write plain text there.
+- **Posted through the REST API v2** directly (`/rest/api/2/...`, without the
+  MCP): the API reads wiki markup; Markdown sent there breaks the same way.
+  Convert the templates to wiki markup with the table below.
 
 Ask where the text goes only if the user hasn't said and nothing implies it;
-otherwise default to Markdown for pasting.
+otherwise default to Markdown. Posting is a write to Jira: ask before it.
 
 | Effect | Wiki markup (API v2) | Markdown (editor paste) |
 |--------|----------------------|-------------------------|
@@ -237,13 +241,15 @@ Neither markup has a checkbox: wiki `(x)` is a red cross icon and `(/)` a green
 check, and a pasted `- [ ]` stays literal text. Acceptance criteria and
 Definition of Done are plain bullets.
 
-Always present the raw text in a fenced code block so the user can copy-paste
-it directly into Jira.
+Always present the raw text in a fenced code block, so the user can copy-paste
+it into Jira or review it before it is posted.
 
-A comment already pasted with the wrong markup can be fixed in place: `PUT
-/rest/api/2/issue/<KEY>/comment/<id>` with `{"body": "<wiki markup>"}`. GET it
-from v2 first and edit that body, so the user's own changes (mentions) are kept;
-this writes to Jira, so ask before running it.
+A comment already pasted with the wrong markup can be fixed in place with the
+MCP's `addOrEditJiraIssueComment` with its `commentId`. Read it first with
+`listJiraIssueComments` and edit that body, so the user's own changes are kept:
+a comment with mentions comes back as HTML, and goes back as HTML
+(`contentFormat: "html"`) to keep them. This writes to Jira, so ask before
+running it.
 
 ---
 
