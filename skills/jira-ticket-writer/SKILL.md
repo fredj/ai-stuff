@@ -49,7 +49,8 @@ One focused clarification round is fine; don't ask more than once.
 
 ### Step 3 — Write the ticket
 
-Output the title first, then the description body in Jira wiki markup.
+Output the title first, then the description body in the markup its destination
+reads (see "Output format" below).
 
 Some projects give a ticket separate text fields beside the description (an
 implementation plan, a test plan). When the ticket already exists, list them with
@@ -59,13 +60,13 @@ implementation plan, a test plan). When the ticket already exists, list them wit
 #### Title format
 
 ```
-*Title:* <concise imperative phrase, max ~80 chars>
+**Title:** <concise imperative phrase, max ~80 chars>
 ```
 
 Examples:
-- `*Title:* Add search filter to hiking list page`
-- `*Title:* Fix map not loading on mobile Safari`
-- `*Title:* Upgrade Node.js to v22 in CI pipeline`
+- `**Title:** Add search filter to hiking list page`
+- `**Title:** Fix map not loading on mobile Safari`
+- `**Title:** Upgrade Node.js to v22 in CI pipeline`
 
 #### Description templates
 
@@ -76,21 +77,21 @@ Use the appropriate template. Always write in English.
 **Story / Feature**
 
 ```
-h2. Context
+## Context
 
 <Why this matters. What problem it solves or opportunity it addresses.>
 
-h2. Goal
+## Goal
 
 <What the system or user can do after this ticket is done. One or two sentences.>
 
-h2. Acceptance Criteria
+## Acceptance Criteria
 
-(x) <criterion 1>
-(x) <criterion 2>
-(x) <criterion 3>
+- <criterion 1>
+- <criterion 2>
+- <criterion 3>
 
-h2. Out of Scope
+## Out of Scope
 
 <Optional. List what is explicitly not included, if clarifying this avoids ambiguity.>
 ```
@@ -100,25 +101,25 @@ h2. Out of Scope
 **Bug**
 
 ```
-h2. Summary
+## Summary
 
 <One sentence describing what is broken and where.>
 
-h2. Steps to Reproduce
+## Steps to Reproduce
 
-# <step 1>
-# <step 2>
-# <step 3>
+1. <step 1>
+2. <step 2>
+3. <step 3>
 
-h2. Expected Behavior
+## Expected Behavior
 
 <What should happen.>
 
-h2. Actual Behavior
+## Actual Behavior
 
 <What actually happens.>
 
-h2. Impact / Severity
+## Impact / Severity
 
 <Who is affected, how often, and how badly. Include environment/browser/device if known.>
 ```
@@ -128,18 +129,18 @@ h2. Impact / Severity
 **Chore / Task**
 
 ```
-h2. Context
+## Context
 
 <Why this work needs to happen. Link to a problem, tech debt, or requirement.>
 
-h2. What to Do
+## What to Do
 
 <Concrete steps or description of the work. Be specific enough that any team member can pick this up.>
 
-h2. Definition of Done
+## Definition of Done
 
-(x) <criterion 1>
-(x) <criterion 2>
+- <criterion 1>
+- <criterion 2>
 ```
 
 ---
@@ -167,7 +168,7 @@ conversational replies.
 **Status update**
 
 ```
-*Status update*
+**Status update**
 
 <One or two sentences on current state, what was done, what's next.>
 ```
@@ -183,7 +184,7 @@ conversational replies.
 **Decision or outcome**
 
 ```
-*Decision:* <what was decided>
+**Decision:** <what was decided>
 
 <Optional: rationale in one or two sentences.>
 ```
@@ -195,7 +196,7 @@ reply informally. If it's formal (e.g., a stakeholder or PO), reply formally.
 Quote the relevant part only if needed for clarity:
 
 ```
-{quote}<excerpt from comment being replied to>{quote}
+> <excerpt from comment being replied to>
 
 <Your reply.>
 ```
@@ -204,16 +205,17 @@ Quote the relevant part only if needed for clarity:
 
 ## Output format
 
-The templates above are in Jira wiki markup. What reads it depends on where the
-text goes:
+The templates above are in Markdown. What reads the text depends on where it
+goes:
 
 - **Pasted by the user into the Jira Cloud editor** (the usual case, for a
   comment or a ticket description; both use the same editor): the editor reads
-  pasted text as Markdown, not wiki markup. Pasted wiki markup breaks: `h3.`
-  stays literal text and `*bold*` turns italic; `*` lists survive. Give Markdown
-  instead, using the Markdown column below.
+  pasted text as Markdown. Pasted wiki markup breaks: `h2.`, `{{...}}`,
+  `{quote}` and `{code}` stay literal text, `*bold*` turns italic and `# item`
+  becomes a heading; only `*` lists survive. Give Markdown, as in the templates.
 - **Posted through the REST API v2** (`/rest/api/2/.../comment`, `description`):
-  the API reads wiki markup and converts it. Give wiki markup.
+  the API reads wiki markup and converts it; Markdown sent there breaks the same
+  way. Convert the templates to wiki markup with the table below.
 - **REST API v3**: takes Atlassian Document Format (JSON), neither of the above.
 
 Ask where the text goes only if the user hasn't said and nothing implies it;
@@ -230,6 +232,10 @@ otherwise default to Markdown for pasting.
 | Code block | `{code}...{code}` | ```` ``` ```` fences |
 | Quote | `{quote}...{quote}` | `> text` |
 | Mention | `[~accountid:<id>]` | typed `@name` in the editor |
+
+Neither markup has a checkbox: wiki `(x)` is a red cross icon and `(/)` a green
+check, and a pasted `- [ ]` stays literal text. Acceptance criteria and
+Definition of Done are plain bullets.
 
 Always present the raw text in a fenced code block so the user can copy-paste
 it directly into Jira.
