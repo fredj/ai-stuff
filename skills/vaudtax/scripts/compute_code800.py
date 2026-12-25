@@ -59,16 +59,26 @@ def _pillar3a_limits(fiscal_year: int) -> tuple:
 # Source: Canton Vaud instructions générales (21001), published annually at vd.ch
 # ---------------------------------------------------------------------------
 
-# Transport ICC forfait: one-way km → annual deduction CHF
-_ICC_TRANSPORT_FORFAIT = [
-    (20, 3001), (25, 3136), (30, 3288), (31, 3320), (35, 3448),
-    (40, 3608), (45, 3768), (51, 4080),
-]
+# Transport ICC forfait: one-way km → annual deduction CHF (public transport)
+_ICC_TRANSPORT_FORFAIT = {
+    2: 1176, 3: 1423, 4: 1587, 5: 1669, 6: 1849, 7: 1947, 8: 2094, 9: 2224,
+    10: 2372, 11: 2452, 12: 2531, 13: 2626, 14: 2706, 15: 2786, 16: 2856,
+    17: 2896, 18: 2936, 19: 2976, 20: 3001, 21: 3026, 22: 3051, 23: 3076,
+    24: 3101, 25: 3136, 26: 3166, 27: 3196, 28: 3226, 29: 3256, 30: 3288,
+    31: 3320, 32: 3352, 33: 3384, 34: 3416, 35: 3448, 36: 3480, 37: 3512,
+    38: 3544, 39: 3576, 40: 3608, 41: 3640, 42: 3672, 43: 3704, 44: 3736,
+    45: 3768, 46: 3800, 47: 3832, 48: 3864, 49: 3896, 50: 3928, 51: 4080,
+}
+_WORKING_DAYS          = 240    # full year; annual forfaits are reduced pro rata
+# Car, CHF/km up to _CAR_KM_TIER km a year
+_CAR_RATE_BY_YEAR      = {2023: 0.70, 2024: 0.70, 2025: 0.70, 2026: 0.75}
+_CAR_RATE_ABOVE_TIER   = 0.35   # CHF/km beyond the tier
+_CAR_KM_TIER           = 15000
+_MOTORCYCLE_RATE       = 0.40   # CHF/km, over 50 cm3
+_BICYCLE_MAX           = 700    # CHF / year, bicycle or light moped
 _IFD_TRANSPORT_MAX     = 3300   # IFD cap
-_MEAL_PER_DAY          = 15     # CHF / jour, repas hors domicile
-_MEAL_MAX              = 3200   # annual cap, regular lunch away from home
-_MEAL_CANTINE_PER_DAY  = 7.5    # CHF / jour, cantine subventionnée
-_MEAL_CANTINE_MAX      = 1600   # annual cap, cantine subventionnée
+_MEAL_MAX              = 3200   # full-year deduction, lunch away from home
+_MEAL_CANTINE_MAX      = 1600   # full-year deduction, canteen or employer contribution
 _ICC_INS_SINGLE        = 5000   # insurance premiums ICC cap, single
 _ICC_INS_MARRIED       = 9900   # insurance premiums ICC cap, married
 _IFD_INS_SINGLE        = 1800   # IFD cap combined with savings interest
@@ -83,13 +93,71 @@ _ADMIN_TITRES_PERMILLE = 1.5    # 1.5‰ of securities + bank account value (cod
 _CODE235_ICC_MONTANT   = 1700   # double activité des conjoints, ICC flat amount
 _CODE235_IFD_MIN       = 8600   # double activité des conjoints, IFD floor
 _CODE235_IFD_MAX       = 14100  # double activité des conjoints, IFD cap
+_FAMILLE_COUPLE        = 1300   # déduction pour famille (code 725), couple
+_FAMILLE_PER_CHILD     = 1000   # idem, per dependant child
+# Code 650 above which code 725 shrinks: CHF 100 per 2'100 over the first
+# 37'800, then CHF 100 per 1'000
+_FAMILLE_THRESHOLD_BY_YEAR = {2023: 122600, 2024: 124700, 2025: 126300, 2026: 126400}
+_FAMILLE_FIRST_BAND    = 37800
 
 
-def _transport_icc_forfait(km: int) -> int:
-    for threshold, amount in _ICC_TRANSPORT_FORFAIT:
-        if km <= threshold:
-            return amount
-    return _ICC_TRANSPORT_FORFAIT[-1][1]
+def _year_share(days) -> float:
+    """Share of a full working year; a missing day count means the full year."""
+    return min(int(days or _WORKING_DAYS), _WORKING_DAYS) / _WORKING_DAYS
+
+
+def _for_year(by_year: dict, fiscal_year: int, name: str):
+    """Value of a year-specific parameter, or the nearest known year's with a warning."""
+    if fiscal_year not in by_year:
+        known = min(by_year, key=lambda y: abs(y - fiscal_year))
+        warnings.warn(f"No {name} on file for fiscal year {fiscal_year}; using {known}'s.")
+        fiscal_year = known
+    return by_year[fiscal_year]
+
+
+def _transport_icc(entries: list, fiscal_year: int) -> int:
+    """Code 140 ICC deduction for one taxpayer's commuting entries.
+
+    isForfait is true for cars as well, so the transport mode decides the rule.
+    The car's degressive rate applies to the kilometres of the whole year.
+    """
+    total = 0.0
+    car_km = 0
+    for t in entries:
+        km = int(t.get("km") or 0)
+        days = int(t.get("days") or _WORKING_DAYS)
+        mean = t.get("mean")
+        if mean == "VOITURE":
+            car_km += km * 2 * days
+        elif mean == "MOTO":
+            total += km * 2 * days * _MOTORCYCLE_RATE
+        elif mean == "VELO_MOTO_LEGER":
+            total += _BICYCLE_MAX * _year_share(days)
+        elif km:
+            total += _ICC_TRANSPORT_FORFAIT[min(max(km, 2), 51)] * _year_share(days)
+    if car_km:
+        total += (min(car_km, _CAR_KM_TIER) * _for_year(_CAR_RATE_BY_YEAR, fiscal_year, "car rate")
+                  + max(0, car_km - _CAR_KM_TIER) * _CAR_RATE_ABOVE_TIER)
+    return round(total)
+
+
+def _meals(entries: list) -> int:
+    """Code 150 deduction for one taxpayer: annual forfait, pro rata of the days."""
+    return round(sum(
+        (_MEAL_CANTINE_MAX if m.get("type") == "HORS_DOMICILE_CONTRIBUTION" else _MEAL_MAX)
+        * _year_share(m.get("days"))
+        for m in entries))
+
+
+def _famille(revenu_net: int, is_married: bool, n_children: int, fiscal_year: int) -> int:
+    """Code 725 (ICC) for couples, reduced in steps above a threshold of code 650."""
+    if not is_married:
+        return 0
+    excess = max(0, revenu_net - _for_year(
+        _FAMILLE_THRESHOLD_BY_YEAR, fiscal_year, "code 725 threshold"))
+    steps = (min(excess, _FAMILLE_FIRST_BAND) // 2100
+             + max(0, excess - _FAMILLE_FIRST_BAND) // 1000)
+    return max(0, _FAMILLE_COUPLE + n_children * _FAMILLE_PER_CHILD - 100 * steps)
 
 
 def _autres_frais_forfait(salary: int) -> int:
@@ -155,31 +223,18 @@ def compute(data: dict) -> dict:
                 pass
     gross_income = salary + pensions + self_emp + investment_income
 
-    # ── Code 140 — transport ──────────────────────────────────────────────
-    transport_icc = transport_ifd = 0
-    for t in data.get("transport_costs", []):
-        km = int(t.get("km") or 0)
-        mean = t.get("mean") or ""
-        is_flat_rate = t.get("is_flat_rate") or False
-        # Apply forfait table when:
-        #   - public transport declared, OR
-        #   - car declared with isForfait=true (car used but deduction taken
-        #     at TP forfait rate, e.g. when taxpayer must transport equipment)
-        if "PUBLIC" in mean or is_flat_rate:
-            icc_amount = _transport_icc_forfait(km)
-            transport_icc += icc_amount
-            transport_ifd += min(icc_amount, _IFD_TRANSPORT_MAX)
-        # VEHICULE_PRIVE without forfait: km × rate × days — not implemented
+    # ── Codes 140 and 150 — transport and meals, per taxpayer ─────────────
+    def entries_of(section, ctb):
+        return [e for e in data.get(section, []) if e.get("taxpayer") == ctb]
 
-    # ── Code 150 — meals (per-day forfait, capped annually) ───────────────
-    meals = 0
-    for m in data.get("meal_costs", []):
-        t = m.get("type") or ""
-        days = int(m.get("days") or 0)
-        if "CANTINE" in t or "EMPLOYEUR" in t:
-            meals += min(round(days * _MEAL_CANTINE_PER_DAY), _MEAL_CANTINE_MAX)
-        else:
-            meals += min(days * _MEAL_PER_DAY, _MEAL_MAX)
+    ctbs = ("CTB1", "CTB2")
+    transport_icc_by_ctb = {c: _transport_icc(entries_of("transport_costs", c), fiscal_year)
+                            for c in ctbs}
+    transport_ifd_by_ctb = {c: min(transport_icc_by_ctb[c], _IFD_TRANSPORT_MAX) for c in ctbs}
+    meals_by_ctb = {c: _meals(entries_of("meal_costs", c)) for c in ctbs}
+    transport_icc = sum(transport_icc_by_ctb.values())
+    transport_ifd = sum(transport_ifd_by_ctb.values())
+    meals = sum(meals_by_ctb.values())
 
     # ── Code 160 — autres frais professionnels ────────────────────────────
     # Forfait is per salary: 3% of each net salary, min 2'000, max 4'000,
@@ -211,61 +266,47 @@ def compute(data: dict) -> dict:
     assurances_icc = min(ins_net, _ICC_INS_MARRIED if is_married else _ICC_INS_SINGLE)
 
     # ── Code 310 — pilier 3a ──────────────────────────────────────────────
+    # The cap applies to the ordinary contributions; buy-ins (from 2026) come on top.
     pilier3a_by_ctb = {
-        "CTB1": min(int(ins.get("third_pillar_a_chf") or 0), pillar3a_max_lpp),
-        "CTB2": min(int(ins.get("third_pillar_a_ctb2_chf") or 0), pillar3a_max_lpp),
+        "CTB1": min(int(ins.get("third_pillar_a_chf") or 0), pillar3a_max_lpp)
+                + int(ins.get("third_pillar_a_buyback_chf") or 0),
+        "CTB2": min(int(ins.get("third_pillar_a_ctb2_chf") or 0), pillar3a_max_lpp)
+                + int(ins.get("third_pillar_a_buyback_ctb2_chf") or 0),
     }
     pilier3a = pilier3a_by_ctb["CTB1"] + pilier3a_by_ctb["CTB2"]
+
+    # ── Code 320 — rachats LPP ────────────────────────────────────────────
+    rachat_lpp_by_ctb = {
+        "CTB1": int(ins.get("lpp_buyback_chf") or 0),
+        "CTB2": int(ins.get("lpp_buyback_ctb2_chf") or 0),
+    }
+    rachat_lpp = rachat_lpp_by_ctb["CTB1"] + rachat_lpp_by_ctb["CTB2"]
 
     # ── Code 235 — double activité des conjoints ───────────────────────────
     # Applies only to jointly-taxed couples where both spouses have a
     # lucrative activity. Deduction is computed on each spouse's net work
     # income = salary/self-employment minus acquisition costs (codes 140-165)
     # and prévoyance contributions (codes 310-340) — deductions.md CODE 235.
-    # Codes 320 (rachats LPP) and 330 (cotisations des indépendants) are not
-    # parsed from the .vaudtax file, so they are missing here and from the
-    # baseline; both overstate the result when such a contribution exists.
+    # Code 330 (cotisations des indépendants) is not parsed from the .vaudtax
+    # file, so it is missing here and from the baseline, which overstates the
+    # result when such a contribution exists.
     code235_icc = code235_ifd = 0
     if is_married:
         self_emp_by_ctb = _sum_by_ctb(data.get("self_employment_income", []), "net_revenue_chf")
         gross_work_by_ctb = {ctb: salary_by_ctb[ctb] + self_emp_by_ctb[ctb] for ctb in ("CTB1", "CTB2")}
 
-        transport_icc_by_ctb = {"CTB1": 0, "CTB2": 0}
-        transport_ifd_by_ctb = {"CTB1": 0, "CTB2": 0}
-        for t in data.get("transport_costs", []):
-            tp = t.get("taxpayer")
-            if tp not in transport_icc_by_ctb:
-                continue
-            km = int(t.get("km") or 0)
-            mean = t.get("mean") or ""
-            is_flat_rate = t.get("is_flat_rate") or False
-            if "PUBLIC" in mean or is_flat_rate:
-                icc_amount = _transport_icc_forfait(km)
-                transport_icc_by_ctb[tp] += icc_amount
-                transport_ifd_by_ctb[tp] += min(icc_amount, _IFD_TRANSPORT_MAX)
-
-        meals_by_ctb = {"CTB1": 0, "CTB2": 0}
-        for m in data.get("meal_costs", []):
-            tp = m.get("taxpayer")
-            if tp not in meals_by_ctb:
-                continue
-            t = m.get("type") or ""
-            days = int(m.get("days") or 0)
-            if "CANTINE" in t or "EMPLOYEUR" in t:
-                meals_by_ctb[tp] += min(round(days * _MEAL_CANTINE_PER_DAY), _MEAL_CANTINE_MAX)
-            else:
-                meals_by_ctb[tp] += min(days * _MEAL_PER_DAY, _MEAL_MAX)
-
         autres_cotisations_by_ctb = _sum_by_ctb(data.get("income", []), "other_contractual_contribution_chf")
 
         net_icc_by_ctb = {
             ctb: (gross_work_by_ctb[ctb] - transport_icc_by_ctb[ctb] - meals_by_ctb[ctb]
-                  - autres_frais_by_ctb[ctb] - pilier3a_by_ctb[ctb] - autres_cotisations_by_ctb[ctb])
+                  - autres_frais_by_ctb[ctb] - pilier3a_by_ctb[ctb]
+                  - rachat_lpp_by_ctb[ctb] - autres_cotisations_by_ctb[ctb])
             for ctb in ("CTB1", "CTB2")
         }
         net_ifd_by_ctb = {
             ctb: (gross_work_by_ctb[ctb] - transport_ifd_by_ctb[ctb] - meals_by_ctb[ctb]
-                  - autres_frais_by_ctb[ctb] - pilier3a_by_ctb[ctb] - autres_cotisations_by_ctb[ctb])
+                  - autres_frais_by_ctb[ctb] - pilier3a_by_ctb[ctb]
+                  - rachat_lpp_by_ctb[ctb] - autres_cotisations_by_ctb[ctb])
             for ctb in ("CTB1", "CTB2")
         }
 
@@ -275,7 +316,7 @@ def compute(data: dict) -> dict:
             code235_icc = min(_CODE235_ICC_MONTANT, lower_icc)
 
             lower_ifd = max(0, min(net_ifd_by_ctb["CTB1"], net_ifd_by_ctb["CTB2"]))
-            code235_ifd = min(_CODE235_IFD_MAX, max(_CODE235_IFD_MIN, round(0.5 * lower_ifd)))
+            code235_ifd = min(_CODE235_IFD_MAX, max(_CODE235_IFD_MIN, (lower_ifd + 1) // 2))
             code235_ifd = min(code235_ifd, lower_ifd)
 
     # IFD: assurances + autres cotisations + savings interest share one cap.
@@ -316,7 +357,7 @@ def compute(data: dict) -> dict:
     # ── Code 700 (before logement and medical) ────────────────────────────
     code_700_pre = round(gross_income
                          - transport_icc - meals - autres_frais - code235_icc
-                         - assurances_icc - pilier3a - autres_cotisations
+                         - assurances_icc - pilier3a - rachat_lpp - autres_cotisations
                          - interets_epargne - admin_titres
                          - interets_dettes)
 
@@ -336,13 +377,15 @@ def compute(data: dict) -> dict:
     medical_icc = max(0, medical_net - round(code_700 * 0.05))
 
     # ── Code 800 ICC ──────────────────────────────────────────────────────
-    # No social deductions for single/no children in Vaud 2025
-    revenu_icc = code_700 - medical_icc
+    # Code 725 is computed for couples only: the declaration's children are not
+    # parsed, so a single parent's deduction is missing.
+    famille_icc = _famille(code_700_pre, is_married, n_children, fiscal_year)
+    revenu_icc = code_700 - medical_icc - famille_icc
 
     # ── IFD ───────────────────────────────────────────────────────────────
     revenu_interm = round(gross_income
                           - transport_ifd - meals - autres_frais - code235_ifd
-                          - assurances_ifd - pilier3a - admin_titres
+                          - assurances_ifd - pilier3a - rachat_lpp - admin_titres
                           - interets_dettes)
     medical_ifd = min(max(0, medical_net - round(revenu_interm * 5 / 95)), medical_net)
     # Art. 35 al. 1 let. c LIFD: CHF 2'800 for spouses in joint household.
@@ -381,6 +424,7 @@ def compute(data: dict) -> dict:
             "assurances_icc_cap": _ICC_INS_MARRIED if is_married else _ICC_INS_SINGLE,
             "assurances_ifd_cap": ifd_ins_cap,
             "pilier3a":         pilier3a,
+            "rachat_lpp":       rachat_lpp,
             "code235_icc":      code235_icc,
             "code235_ifd":      code235_ifd,
             "autres_cotisations": autres_cotisations,
@@ -390,6 +434,7 @@ def compute(data: dict) -> dict:
             "logement_icc":     logement_icc,
             "code_700":         code_700,
             "medical_icc":      medical_icc,
+            "famille_icc":      famille_icc,
             "medical_ifd":      medical_ifd,
         },
     }
@@ -411,6 +456,7 @@ def _print_results(result: dict) -> None:
     print(f"  Autres frais prof. (code 160)  CHF {b['autres_frais']:>10,}")
     print(f"  Assurances (code 300)          CHF {b['assurances_icc']:>10,}")
     print(f"  Pilier 3a (code 310)           CHF {b['pilier3a']:>10,}")
+    print(f"  Rachats LPP (code 320)         CHF {b['rachat_lpp']:>10,}")
     print(f"  Double activité (code 235)     CHF {b['code235_icc']:>10,}")
     print(f"  Autres cotis. (code 340)       CHF {b['autres_cotisations']:>10,}")
     print(f"  Intérêts épargne (code 480)    CHF {b['interets_epargne']:>10,}")
@@ -418,6 +464,7 @@ def _print_results(result: dict) -> None:
     print(f"  Intérêts dettes (code 520)     CHF {b['interets_dettes']:>10,}")
     print(f"  Logement (code 660)            CHF {b['logement_icc']:>10,}")
     print(f"  Frais médicaux (code 710)      CHF {b['medical_icc']:>10,}")
+    print(f"  Famille (code 725)             CHF {b['famille_icc']:>10,}")
     print(f"\n  Code 700                       CHF {b['code_700']:>10,}")
     print(f"\n  ► REVENU IMPOSABLE ICC (800)   CHF {result['revenu_icc']:>10,}")
     print()

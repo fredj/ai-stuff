@@ -38,7 +38,7 @@ KNOWN_SECTIONS = {
     "autresRevenusExoneresImposesSource", "revenuImposeAutreEtat",
     # Deductions
     "autresFraisEtFraisActiviteSalarialeAccessoire", "fraisTransport", "fraisRepas",
-    "primesEtCotisationsAssurance", "deductionSocialeLogement",
+    "primesEtCotisationsAssurance", "prevoyanceIndividuelles", "deductionSocialeLogement",
     "fraisMedicauxDentaires", "fraisMedicaux",
     "interetsDettes", "fraisFormation", "donationsAvancesHoiries", "successionHoirieDonation",
     # Assets
@@ -258,7 +258,30 @@ def summarize(root):
             "subsidies_chf": text(ins, "montantSubsides"),
             "third_pillar_a_chf": text(ins, "formesReconnuesPrevoyanceIndividuelleContribuable1"),
             "third_pillar_a_ctb2_chf": text(ins, "formesReconnuesPrevoyanceIndividuelleContribuable2"),
+            "lpp_buyback_chf": text(ins, "rachat2emePilierContribuable1"),
+            "lpp_buyback_ctb2_chf": text(ins, "rachat2emePilierContribuable2"),
         }
+
+    # Pillar 3a accounts (prevoyanceIndividuelles, 2026+): one entry per account,
+    # replacing the per-taxpayer totals of primesEtCotisationsAssurance.
+    third_pillar = []
+    for el in root.findall(ns("prevoyanceIndividuelles")):
+        genre = text(el, "genre") or ""
+        third_pillar.append({
+            "kind": "COTISATION" if genre.startswith("COTISATION") else "RACHAT",
+            "institution": text(el, "descriptionInstitution"),
+            "amount_chf": text(el, "montant"),
+            "taxpayer": ctb_label(el),
+        })
+    out["third_pillar_a_accounts"] = third_pillar
+    if third_pillar:
+        totals = out.setdefault("insurance_premiums", {})
+        for kind, field in (("COTISATION", "third_pillar_a"), ("RACHAT", "third_pillar_a_buyback")):
+            for ctb, suffix in (("CTB1", "_chf"), ("CTB2", "_ctb2_chf")):
+                amounts = [float(e["amount_chf"]) for e in third_pillar
+                           if e["kind"] == kind and e["taxpayer"] == ctb and e["amount_chf"]]
+                if amounts:
+                    totals[field + suffix] = str(round(sum(amounts)))
 
     # Rent deduction (skip when not initialized)
     rent = root.find(ns("deductionSocialeLogement"))
@@ -608,8 +631,13 @@ def print_summary(data):
     if ins:
         print(f"  Primes d'assurance : CHF {ins.get('gross_premiums_chf')} (subsides : CHF {ins.get('subsidies_chf')})")
         print(f"  Pilier 3a CTB1 : CHF {ins.get('third_pillar_a_chf')}")
-        if ins.get("third_pillar_a_ctb2_chf"):
-            print(f"  Pilier 3a CTB2 : CHF {ins.get('third_pillar_a_ctb2_chf')}")
+        for label, field in (("Pilier 3a CTB2", "third_pillar_a_ctb2_chf"),
+                             ("Rachat pilier 3a CTB1", "third_pillar_a_buyback_chf"),
+                             ("Rachat pilier 3a CTB2", "third_pillar_a_buyback_ctb2_chf"),
+                             ("Rachat LPP CTB1 (code 320)", "lpp_buyback_chf"),
+                             ("Rachat LPP CTB2 (code 320)", "lpp_buyback_ctb2_chf")):
+            if ins.get(field):
+                print(f"  {label} : CHF {ins[field]}")
     rent = data.get("rent_deduction", {})
     if rent:
         print(f"  Loyer annuel : CHF {rent.get('annual_rent_chf')}")
@@ -648,7 +676,10 @@ def print_summary(data):
     for a in data.get("assets", []):
         t = a.get("type")
         if t == "compte":
-            balance = f"CHF {a['balance_chf']}" if a.get("balance_chf") else "(clôturé)"
+            if a.get("balance_chf"):
+                balance = f"CHF {a['balance_chf']}"
+            else:
+                balance = "(clôturé)" if a.get("date_closed") else "(solde non saisi)"
             yield_info = f", rendement : {a['yield_amount']}" if a.get("yield_amount") else ""
             print(f"  [compte]      {a['institution']} ({a['iban']}) : {balance}{yield_info}")
         elif t == "portefeuille":

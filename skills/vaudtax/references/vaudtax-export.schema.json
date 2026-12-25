@@ -115,7 +115,26 @@
       "properties": {
         "gross_premiums_chf":  { "type": "string", "description": "Total gross insurance premiums, in CHF" },
         "subsidies_chf":       { "type": "string", "description": "Health insurance subsidies received, in CHF" },
-        "third_pillar_a_chf":  { "type": ["string", "null"], "description": "Pillar 3a contributions (CTB1), in CHF" }
+        "third_pillar_a_chf":  { "type": ["string", "null"], "description": "Pillar 3a contributions (CTB1), in CHF" },
+        "third_pillar_a_ctb2_chf": { "type": ["string", "null"], "description": "Pillar 3a contributions (CTB2), in CHF" },
+        "third_pillar_a_buyback_chf": { "type": "string", "description": "Pillar 3a buy-backs (CTB1), in CHF — 2026+" },
+        "third_pillar_a_buyback_ctb2_chf": { "type": "string", "description": "Pillar 3a buy-backs (CTB2), in CHF — 2026+" },
+        "lpp_buyback_chf":     { "type": ["string", "null"], "description": "2nd pillar buy-backs (CTB1, code 320), in CHF" },
+        "lpp_buyback_ctb2_chf": { "type": ["string", "null"], "description": "2nd pillar buy-backs (CTB2, code 320), in CHF" }
+      }
+    },
+    "third_pillar_a_accounts": {
+      "type": "array",
+      "description": "Pillar 3a payments per account (prevoyanceIndividuelles, 2026+)",
+      "items": {
+        "type": "object",
+        "required": ["kind", "taxpayer"],
+        "properties": {
+          "kind":        { "type": "string", "enum": ["COTISATION", "RACHAT"], "description": "Ordinary contribution or buy-back" },
+          "institution": { "type": ["string", "null"] },
+          "amount_chf":  { "type": ["string", "null"], "description": "Amount paid, in CHF" },
+          "taxpayer":    { "type": "string", "enum": ["CTB1", "CTB2"] }
+        }
       }
     },
     "rent_deduction": {

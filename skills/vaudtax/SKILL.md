@@ -77,7 +77,7 @@ Even for a basic summary, cross-check the attachment types below against their X
 
 **Pillar 3a attestations** (label contains "21 EDP", "cotisations", or "pilier 3a"):
 1. Extract the attachments (see [Extracting and reading attached files](#extracting-and-reading-attached-files)) and read each extracted file — see [`references/pillar-attestation.md`](references/pillar-attestation.md) for field layout
-2. Sum per taxpayer; compare against `formesReconnuesPrevoyanceIndividuelleContribuable1` / `...Contribuable2`
+2. Sum per taxpayer; compare against the parser's `Pilier 3a CTB1` / `CTB2` totals
 3. Flag any discrepancy: **"⚠ Écart pilier 3a : attestations CHF X, déclaration CHF Y — vérifier avant envoi"**
 
 **Salary certificates** (label contains "Certificat de salaire"):

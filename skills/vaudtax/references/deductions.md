@@ -13,6 +13,7 @@ Each section is keyed by its declaration **CODE**. The code is the stable citati
 - [Double activité des conjoints — CODE 235](#double-activité-des-conjoints--code-235)
 - [Assurances — CODE 300](#assurances--code-300)
 - [Pilier 3a — CODE 310](#pilier-3a--code-310)
+- [Rachats LPP — CODE 320](#rachats-lpp--code-320)
 - [Autres cotisations contractuelles — CODE 340](#autres-cotisations-contractuelles--code-340)
 - [Intérêts capitaux d'épargne — CODE 480](#intérêts-capitaux-dépargne--code-480)
 - [Frais d'administration de titres — CODE 490](#frais-dadministration-de-titres--code-490)
@@ -23,13 +24,14 @@ Each section is keyed by its declaration **CODE**. The code is the stable citati
 - [Frais de garde — CODE 670](#frais-de-garde--code-670)
 - [Frais médicaux — CODE 710](#frais-médicaux--code-710)
 - [Dons — CODE 720](#dons--code-720)
+- [Déduction pour famille — CODE 725](#déduction-pour-famille--code-725)
 - [Verification checklist](#verification-checklist)
 
 ---
 
 ## Transport — CODE 140
 
-**ICC:** Forfait table based on shortest one-way distance (transport public). NOT the actual subscription cost.
+**ICC, public transport:** Forfait table based on shortest one-way distance. NOT the actual subscription cost. Annual amounts are for 240 days; fewer days reduce them pro rata.
 
 | Distance (km) | ICC annual (CHF) | | Distance (km) | ICC annual (CHF) |
 |---|---|---|---|---|
@@ -42,20 +44,30 @@ Full table in instructions pp. 19–20. Capped at the most expensive 2nd-class g
 
 **IFD:** Capped at **CHF 3'300** per employed person regardless of distance.
 
-**2025 limits:** ICC max CHF 4'080 / IFD max CHF 3'300
+**ICC, other means** — accepted only when public transport does not exist or cannot be used (time saved is not a sufficient reason). Distance = one-way km × 2 × days:
+
+| Mode | Deduction |
+|---|---|
+| `VOITURE` | CHF 0.70/km up to 15'000 km a year (CHF 0.75 in [2026](https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/Tableau_des_d%C3%A9ductions_2026.pdf)), CHF 0.35/km beyond |
+| `MOTO` (over 50 cm³) | CHF 0.40/km |
+| `VELO_MOTO_LEGER` | up to CHF 700 a year |
+
+`isForfait` is `true` in the XML for cars too: it does not mean the public-transport table applies, `moyenTransport` decides.
+
+**2025 limits:** ICC max CHF 4'080 for public transport, no cap for a car / IFD max CHF 3'300
 
 ---
 
 ## Repas — CODE 150
 
-**ICC and IFD:** Per-day forfait, capped annually.
+**ICC and IFD:** Annual forfait for 240 days, reduced pro rata.
 
-| Type | Per day | Max/year |
+| Type | Per day | Full year |
 |---|---|---|
-| `HORS_DOMICILE_NORMAL` (regular lunch outside) | CHF 15 | CHF 3'200 |
-| Cantine or employer subsidy (`contributionFraisRepas` = true on salary cert) | CHF 7.50 | CHF 1'600 |
+| `HORS_DOMICILE_NORMAL` (regular lunch outside) | CHF 13.33 | CHF 3'200 |
+| Cantine or employer subsidy (`contributionFraisRepas` = true on salary cert) | CHF 6.67 | CHF 1'600 |
 
-Deduction = `min(nbJours × per_day, annual_cap)`. Part-time taxpayers with fewer working days do not reach the cap.
+Deduction = `round(annual × nbJours / 240)`: 190 days give CHF 2'533.
 
 ---
 
@@ -75,7 +87,7 @@ Applies only to jointly-taxed couples where **both** spouses have a lucrative ac
 
 **IFD (2025):** 50% of the lower work income (after acquisition costs and prévoyance contributions), **min CHF 8'600, max CHF 14'100**, never exceeding the lower work income.
 
-`compute_code800.py` applies this automatically when both spouses have work income. Its "prévoyance contributions" only cover codes 310 and 340: codes 320 (rachats LPP) and 330 (cotisations des indépendants) are not parsed from the `.vaudtax` file, so the computed amount is overstated when one of those exists.
+`compute_code800.py` applies this automatically when both spouses have work income. Its "prévoyance contributions" cover codes 310, 320 and 340: code 330 (cotisations des indépendants) is not parsed from the `.vaudtax` file, so the computed amount is overstated when one exists.
 
 ICC and IFD deltas differ — model them separately.
 
@@ -186,9 +198,15 @@ The text restricts the forfait to assets *« dont la gestion est confiée à des
 | Assuré au 2e pilier (LPP) | CHF 7'258 |
 | Non assuré au 2e pilier | CHF 36'288 (20% of net lucrative income) |
 
-Cross-check: sum of all form 21 EDP attestations per taxpayer must equal `formesReconnuesPrevoyanceIndividuelleContribuable1/2` and must not exceed the applicable maximum. Missing attestations = unjustified declaration.
+Cross-check: sum of all form 21 EDP attestations per taxpayer must equal the declared contributions (`formesReconnuesPrevoyanceIndividuelleContribuable1/2` up to 2025, the sum of the taxpayer's `prevoyanceIndividuelles` entries from 2026) and must not exceed the applicable maximum. Missing attestations = unjustified declaration.
 
 **Rachat de lacune (catch-up buy-back), from 2026:** federal pillar-3a reform allows buying back a contribution gap from a **prior year, starting with gap-year 2025**, within a **10-year window**, subject to (a) the ordinary contribution for the buy-back year itself being paid **in full first**, and (b) the 3a provider actually offering the feature (rolling out from January 2026 — confirm with the provider, do not assume). Unlike the ordinary CODE 310 cap, this is **not** something a declaration for the gap year itself can show as unclaimed — it is claimed on a **later year's** declaration, at that later year's tax base and rate. Never invent the buy-back amount: it equals the prior year's actual shortfall to the cap that applied in that year.
+
+---
+
+## Rachats LPP — CODE 320
+
+**ICC and IFD:** Buy-backs of 2nd-pillar contribution years, deductible in full. XML: `rachat2emePilierContribuable1/2` in `primesEtCotisationsAssurance`. The pension fund's attestation is a mandatory attachment from CHF 10'000.
 
 ---
 
@@ -289,6 +307,22 @@ Cash or asset gifts (not labour) to Swiss tax-exempt public-interest legal entit
 **IFD (2025):** capped at **20% of revenu intermédiaire I**.
 
 Not deductible: association membership dues, and gifts to churches/parishes or cultual institutions (those entities are exempt under art. 90 al. 1 let. d/h LI).
+
+---
+
+## Déduction pour famille — CODE 725
+
+**ICC only.** Granted automatically, nothing to declare:
+
+| Situation | Amount |
+|---|---|
+| Married / registered partners in a common household | CHF 1'300 |
+| Single parent with a dependent child (1.3 parts) | CHF 2'800 |
+| Per dependent child (0.5 part) | + CHF 1'000 |
+
+Reduced by CHF 100 for each full CHF 2'100 of code 650 above a threshold, then, from threshold + CHF 37'800, by CHF 100 for each full CHF 1'000. Threshold: CHF 122'600 (2023), 124'700 (2024), 126'300 (2025), [126'400 (2026)](https://www.vd.ch/fileadmin/user_upload/organisation/dfin/aci/fichiers_pdf/Tableau_des_d%C3%A9ductions_2026.pdf).
+
+`compute_code800.py` applies it to couples only: a single parent's deduction is missing from its result.
 
 ---
 

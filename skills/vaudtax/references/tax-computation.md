@@ -251,9 +251,10 @@ Notes:
 
 | Deduction | ICC | IFD |
 |---|---|---|
-| Transport CODE 140 | forfait table by km (max CHF 4'080) | capped CHF 3'300 |
+| Transport CODE 140 | public transport: forfait table by km (max CHF 4'080); car: per km, no cap | capped CHF 3'300 |
 | Assurances CODE 300 | célibataire: CHF 5'000; marié: CHF 9'900 | célibataire: CHF 1'800; marié: CHF 3'700 |
 | Logement CODE 660 | ✅ formula: min(loyer, plafond) − 20%×code650 | ✗ does not exist |
+| Famille CODE 725 | CHF 1'300 for a couple, less at high income | ✗ does not exist |
 | Fortune tax | ✅ | ✗ |
 | Réduction impôt de base | 4% (cantonal part only) | ✗ |
 | Déductions sociales | none for célibataire without children | CHF 2'800 for married; CHF 6'800/child |
@@ -299,7 +300,7 @@ result = compute(summarize(root))
 print(result["revenu_icc"], result["revenu_ifd"], result["fortune_icc"])
 ```
 
-> These are **estimates** derived from the declared values. The official figures are computed by the VaudTax software and may differ slightly (rounding, edge cases). Use `calculate_taxes.py` with the official figures when available.
+> These are **estimates** derived from the declared values. The official figures are computed by the VaudTax software and may differ slightly (edge cases; code 800 is rounded down to CHF 100 for income and CHF 1'000 for fortune, the script's result is not). Use `calculate_taxes.py` with the official figures when available.
 
 ---
 

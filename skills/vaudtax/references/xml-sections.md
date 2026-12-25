@@ -27,7 +27,8 @@ Proprietary format maintained by the Canton Vaud tax authority — no public XSD
 | `autresFraisEtFraisActiviteSalarialeAccessoire` | ✅ Professional expense deduction method (flat-rate or actual) |
 | `fraisTransport` | ✅ Transport costs: type, km, number of days, route |
 | `fraisRepas` | ✅ Meal costs: type, number of days |
-| `primesEtCotisationsAssurance` | ✅ Insurance premiums, subsidies, 3rd pillar (3a) contributions |
+| `primesEtCotisationsAssurance` | ✅ Insurance premiums, subsidies, LPP buy-backs (`rachat2emePilierContribuable1/2`), 3rd pillar (3a) contributions up to 2025 |
+| `prevoyanceIndividuelles` | ✅ 3rd pillar (3a) from 2026, one entry per account: `isContribuable1`, `genre`, institution, amount. `genre` is `COTISATIONS_ANNUELLLE` (sic) for contributions; the value for a buy-back is unknown, any other one is read as a buy-back |
 | `deductionSocialeLogement` | ✅ Rent/housing deduction |
 | `fraisMedicauxDentaires` | ✅ Medical and dental expenses |
 | `interetsDettes` | ✅ Debt interest deductions (code 520) |
@@ -63,6 +64,8 @@ Proprietary format maintained by the Canton Vaud tax authority — no public XSD
 | Medical net amount | `montantACharge` | `montantFrais` |
 | Real estate section | `immeubles` | `biensImmobiliers` |
 | Real estate fiscal value | `valeurFiscale` | `estimationFiscale` |
+
+In 2026, pillar 3a moves from `formesReconnuesPrevoyanceIndividuelleContribuable1/2` to `prevoyanceIndividuelles`.
 
 `parse_vaudtax.py` handles both variants transparently.
 

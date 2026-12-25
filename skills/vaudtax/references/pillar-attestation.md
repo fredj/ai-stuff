@@ -34,7 +34,7 @@ Do not rely on field letters for extraction — locate the totals by their label
 | **l/m** | No de police / No de contrat | — |
 | **n** | Conclusion | contract opening year |
 | **p/q** | Année | should match `fiscalPeriod` |
-| **q/r** | **Total cotisations au pilier 3a** | summed → `formesReconnuesPrevoyanceIndividuelleContribuable1` |
+| **q/r** | **Total cotisations au pilier 3a** | summed → declared contributions (see [Cross-checking](#cross-checking-against-the-declaration)) |
 
 **Section 3 — Rachats** (`Rachats pour des formes reconnues de prévoyance individuelle liée`): contract number, fiscal period, prior contributions, buy-in date, amount, total (field **x** in 2025, **s** in 2011).
 
@@ -48,8 +48,8 @@ Match the document to a taxpayer by comparing the AVS number (field b), birthdat
 2. Read each natively, detect format, extract totals
 3. For joint filers, attribute each document to a taxpayer (see above)
 4. Sum per taxpayer and compare:
-   - CTB1 sum → `formesReconnuesPrevoyanceIndividuelleContribuable1`
-   - CTB2 sum → `formesReconnuesPrevoyanceIndividuelleContribuable2`
+   - up to 2025: `formesReconnuesPrevoyanceIndividuelleContribuable1` / `...Contribuable2`
+   - from 2026: the `prevoyanceIndividuelles` entries, one per account (`isContribuable1` tells whose), so each attestation can be matched to its own entry
 5. Discrepancy → likely a missing attestation or data-entry error
 
 A taxpayer may hold several 3a accounts — each produces a separate attestation. Multiple accounts at the same institution usually carry sequential contract numbers (e.g. `….01`, `….02`, `….04`); a gap in the sequence points to the likely missing attestation — name it when flagging a discrepancy.
