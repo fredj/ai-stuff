@@ -69,6 +69,7 @@ CAPS_BY_YEAR = {
     2023: {"pilier3a_lpp": 7056},
     2024: {"pilier3a_lpp": 7056},
     2025: {"pilier3a_lpp": 7258},
+    2026: {"pilier3a_lpp": 7258},
 }
 
 
